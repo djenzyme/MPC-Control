@@ -4,6 +4,7 @@ apcMiniMk2.lua and apcMiniMk2.ini are modified from Dara Gallagher's mpc_tools
 MIT License
 
 Copyright (c) 2026 Dara Gallagher
+Copyright (c) 2026 APC-Control contributors (drum and note pad modes)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

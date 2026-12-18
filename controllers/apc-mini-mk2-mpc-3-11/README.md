@@ -4,9 +4,8 @@ Use an Akai APC mini mk2 as a clip launcher and mixer for a standalone Akai MPC 
 **MPC 3.11 or later**. It installs by copying a folder, with no computer link, SSH or signing,
 because MPC 3.11 can load unverified controller scripts.
 
-This is a separate script from the signed one in [`../apc-mini-mk2`](../apc-mini-mk2/README.md),
-which has drum and note pad modes that this one doesn't. **Install only one of the two:** they use
-the same script name.
+This is a separate script from the signed one in [`../apc-mini-mk2`](../apc-mini-mk2/README.md).
+**Install only one of the two:** they use the same script name.
 
 ## Install
 
@@ -25,7 +24,7 @@ If all the pads go red, Clip Workflow is off. It comes with the MPC Pro Pack.
 | Control | Press | With Shift held |
 |---|---|---|
 | Pads | Launch the clip | Select the clip without launching it |
-| Scene buttons | Launch the row | 1-5: choose the track button mode. Bottom: stop all clips |
+| Scene buttons | Launch the row | 1-5: choose the track button mode. 6 (Drum), 7 (Note): choose the pad mode. Bottom: stop all clips |
 | Track buttons | Use the track button mode (**Select** at start-up) | 1-4: choose the fader mode. 5-8: move the 8x8 window |
 | Faders 1-8 | Use the fader mode (**Volume** at start-up) | |
 | Master fader | Main output volume | |
@@ -35,6 +34,29 @@ If all the pads go red, Clip Workflow is off. It comes with the MPC Pro Pack.
 - **Device mode** controls the Q-Links. Press Shift + Device again to swap between 1-8 and 9-16.
   With Shift held, the button is solid for 1-8 and flashes for 9-16.
 - Hold Shift to see which modes are in use.
+
+## Pad modes
+
+The faders, scene buttons and track buttons keep working in every pad mode.
+
+**Drum mode** (Shift + Drum, again to return to clips) plays the MPC's pads, lit in their colours.
+It follows the scale and key set in the MPC's Pad Perform. Shift + up/down steps through three
+layouts:
+
+| Layout | Pads |
+|---|---|
+| Banks E-H | All 64 |
+| Banks A-D (where it starts) | All 64 |
+| MPC pads (4x4) | Bottom left 16, following the pad bank selected on the MPC |
+
+On the full grid, A or E is bottom left, B or F bottom right, C or G top left, D or H top right. In
+drum mode, Shift + left/right still moves across the tracks.
+
+**Note mode** (Shift + Note, again to return to clips) is the APC's own. It sends MIDI notes to the
+current track, so it plays melodies on plugin and keygroup tracks and triggers pads on drum tracks.
+Hold Shift + Note to set the scale, key and octave on the APC; it doesn't follow the MPC's. If it is
+silent, turn on **Track** for `APC mini mk2 Notes` in **Preferences > MIDI/Sync**. Very high octaves
+may trigger the scene or track buttons, because the APC uses the same note numbers for both.
 
 ## How the faders take over
 
@@ -48,4 +70,5 @@ The APC's pads aren't velocity sensitive, and its faders aren't motorised.
 ## Credits
 
 Based on **Dara Gallagher's** [`mpc_tools`](https://github.com/daragallagher/mpc_tools) (MIT).
+The drum and note modes follow those in this project's signed script.
 See [`LICENSE.txt`](LICENSE.txt). Not made or endorsed by Akai Professional.
