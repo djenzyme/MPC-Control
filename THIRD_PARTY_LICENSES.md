@@ -17,6 +17,8 @@ Vendored files:
 - `controllers/apc-mini-mk2/apcMiniMk2.ini` (the signed descriptor, regenerated for the
   modified script)
 - `controllers/apc-mini-mk2/device.ini` (derived: the `.ini` fields minus `checksum=`)
+- `controllers/apc-mini-mk2-mpc-3-11/apcMiniMk2.lua` and `.ini`, also in
+  `APC_mini_mk2_MPC_3.11.zip` (a separate **modified**, unsigned version for MPC 3.11)
 - `tools/sign_scripts.py`
 
 ```

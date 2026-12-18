@@ -9,6 +9,11 @@ you install the ones you own.
 | **Akai APC mini mk2** | Clip launcher, drum and note pads, faders for volume / pan / sends / Q-Links | [guide](controllers/apc-mini-mk2/README.md) | ✅ tested on the MPC XL |
 | **Ableton Push 2** | Clip launcher, transport, encoders for volume / pan / sends / Q-Links, drum pads and keys in scales, the MPC's screens, plugins, presets and browser from the Push, its display in 21 themes | [guide](controllers/push-2/README.md) | 🟡 first hardware pass on the MPC XL; [details](docs/testing-push-2.md) |
 
+> **APC mini mk2 on MPC 3.11 or later, no computer or SSH needed:** this fork also has a
+> separate version you install by copying a folder. Download
+> [`APC_mini_mk2_MPC_3.11.zip`](APC_mini_mk2_MPC_3.11.zip) and see its
+> [guide](controllers/apc-mini-mk2-mpc-3-11/README.md).
+
 ## The controllers in short
 
 ### APC mini mk2
