@@ -23,8 +23,9 @@
 --     shift + scene 6 (Drum)                                          -> drum mode on/off: the grid
 --                     plays the MPC's pads. In drum mode shift + up/down changes the layout:
 --                     the MPC's own 16 pads on the bottom left 4x4, banks A-D, or banks E-H
---     shift + scene 7 (Note)                                          -> the APC's own note mode
---                     on/off: plays the current track; scale and key are set on the APC
+--     shift + scene 7 (Note)                                          -> transport page on/off: the
+--                     grid becomes transport, undo, tempo and quantise buttons (see transportPads).
+--                     There shift + pad shows the pad's name on the MPC without pressing it
 --     shift + scene 8 (stop all clips)                                -> stop all clips
 --     shift + pad                                                     -> select clip, no launch
 --   faders 0-7       CC 48-55                                         -> volume, pan or send of the
@@ -60,9 +61,9 @@ local B = { clipStop = 0, solo = 1, mute = 2, recArm = 3, select = 4 };
 local buttonModeNames = { [0] = "Clip Stop", "Solo", "Mute", "Rec Arm", "Select" };
 local buttonModeProperty = { [B.solo] = "Solo", [B.mute] = "Mute", [B.recArm] = "RecArm" };
 
--- Pad modes. (The drum and note modes follow those in the MPC-Control project, MIT licence.)
-local M = { clip = 0, drum = 1, note = 2 };
-local SCENE_DRUM, SCENE_NOTE = 5, 6;
+-- Pad modes. (The drum mode follows the one in the MPC-Control project, MIT licence.)
+local M = { clip = 0, drum = 1, transport = 2 };
+local SCENE_DRUM, SCENE_TRANSPORT = 5, 6;
 
 -- Drum layouts, stepped through with Shift + up/down. firstPad: the first of 64 pads counted across
 -- all eight banks (0 = A01); each bank is a 4x4: bottom left, bottom right, top left, top right.
@@ -283,6 +284,21 @@ local function updateDrumPad(i)
   sendLed(drumPadNote(i), L.solid, velocity);
 end
 
+-- Transport page: APC note -> { name, led = function returning behaviour and colour, press }.
+-- Filled in below, once the functions it needs exist.
+local transportPads = {};
+
+local function updateTransportPads()
+  for note = 0, cols * rows - 1 do
+    local pad, channel, velocity = transportPads[note], L.solid, P.black;
+    if pad then
+      local ok, c, v = try(pad.name .. " LED", pad.led);
+      if ok then channel, velocity = c, v; end
+    end
+    sendLed(note, channel, velocity);
+  end
+end
+
 local function refreshPads()
   if padMode == M.clip then
     for col = 0, cols - 1 do
@@ -292,7 +308,9 @@ local function refreshPads()
     local count = drumLayouts[drumLayout].count;
     for i = 0, count - 1 do updateDrumPad(i); end
     for i = count, cols * rows - 1 do sendLed(drumPadNote(i), L.solid, P.black); end
-  end                         -- note mode: the APC lights the pads itself
+  else
+    updateTransportPads();
+  end
 end
 
 -- The window column of the MPC's current track, or nil when the current track is outside the
@@ -364,11 +382,11 @@ end
 
 -- Scene button LED. sceneProperties[row].State uses the clip-state enum, and covers the whole
 -- scene, including tracks outside the 8-column window.
--- Shift held: the button mode in use, and Drum or Note if that is the pad mode.
+-- Shift held: the button mode in use, and Drum or Note if the drum or transport page is on.
 local function updateSceneButton(row)
   if shiftHeld then
     local lit = row == buttonMode or (row == SCENE_DRUM and padMode == M.drum)
-                or (row == SCENE_NOTE and padMode == M.note);
+                or (row == SCENE_TRANSPORT and padMode == M.transport);
     sendLed(sceneButtonBase + row, 0, lit and BTN_ON or BTN_OFF);
     return;
   end
@@ -659,7 +677,16 @@ local function page(dir)
   windowChanged();
 end
 
+local function handleTransportPad(note)
+  local pad = transportPads[note];
+  if not pad then return; end
+  if shiftHeld then mpc.ui.ShowTUIFeedback(pad.name); return; end
+  if pad.press then try(pad.name, pad.press); end
+  updateTransportPads();
+end
+
 local function handlePad(note)
+  if padMode == M.transport then handleTransportPad(note); return; end
   if padMode ~= M.clip then return; end    -- drum mode: pads outside the layout do nothing
   local col, row = padPosition(note);
   local a = aperture();
@@ -703,7 +730,7 @@ local function handleSceneButton(row)
 end
 
 -----------------------------------------------------------------------------------------------
--- Pad modes: clips, drum, note
+-- Pad modes: clips, drum, transport
 -----------------------------------------------------------------------------------------------
 
 -- Drum mode maps the grid straight to the MPC's pads, which is faster than going through the script.
@@ -741,20 +768,143 @@ stepDrumLayout = function(step)
   updateButtons();
 end
 
--- Note mode: the APC sends its melodic notes on its Notes port, on the same channel as the pads.
--- Notes the script has not mapped go on to the current track, so the pad notes are unmapped.
-local function routePadNotes(toScript)
-  local script = apcMiniMk2.mappings.script;
-  for note = 0, cols * rows - 1 do
-    if toScript then script.AddNoteToScript(0, note); else script.RemoveNoteToScript(0, note); end
+-- The transport page. Rows count from the bottom. Dim = off or available, bright = on.
+local TAP_NOTE = 1 * cols + 3;
+
+local function addTransportPad(row, col, name, led, press)
+  transportPads[row * cols + col] = { name = name, led = led, press = press };
+end
+
+local function steady(colour) return function() return L.solid, colour; end; end
+-- state: 0 off, 1 waiting to start, 2 on (RecordState and OverdubState).
+local function recordLed(property, bright, dim)
+  return function()
+    local state = mpc.sequencer[property].value;
+    if state == 0 then return L.solid, dim; end
+    return state == 1 and L.blink8th or L.pulse4th, bright;
+  end;
+end
+local function toggleLed(isOn) return function() return L.solid, isOn() and 3 or 1; end; end
+
+local function buildTransportPage()
+  local seq = mpc.sequencer;
+  local function property(object, name)   -- an on/off property: its LED and its toggle
+    return toggleLed(function() return object[name].value; end),
+           function() object[name].value = not object[name].value; end;
+  end
+
+  -- Bottom row, in the order of the MPC's own buttons.
+  addTransportPad(0, 0, "Record", recordLed("RecordState", 5, 6), function()
+    if seq.RecordState.value ~= 0 then seq.RecordOff(); else seq.Record(); end
+  end);
+  addTransportPad(0, 1, "Overdub", recordLed("OverdubState", 9, 10), function()
+    if seq.OverdubState.value ~= 0 then seq.RecordOff(); else seq.Overdub(); end
+  end);
+  addTransportPad(0, 2, "Stop", steady(2), function() seq.Stop(); end);
+  addTransportPad(0, 3, "Play", function()
+    if seq.Playing.value then return L.pulse4th, 21; end
+    return L.solid, 22;
+  end, function() seq.TogglePlay(); end);
+  addTransportPad(0, 4, "Play from start", steady(22), function() seq.PlayStart(); end);
+  addTransportPad(0, 6, "Back 1 bar", steady(45), function() seq.BarBack(); end);
+  addTransportPad(0, 7, "Forward 1 bar", steady(45), function() seq.BarForward(); end);
+
+  -- Second row: undo and tempo.
+  local commands = mpc.commandManager;
+  addTransportPad(1, 0, "Undo", function() return L.solid, commands.CanUndo() and 53 or 54; end, function()
+    if commands.CanUndo() then commands.Undo(); feedback("Undo"); else feedback("Nothing to undo"); end
+  end);
+  addTransportPad(1, 1, "Redo", function() return L.solid, commands.CanRedo() and 53 or 54; end, function()
+    if commands.CanRedo() then commands.Redo(); feedback("Redo"); else feedback("Nothing to redo"); end
+  end);
+  -- Tap tempo is mapped straight to the MPC's own button, so its timing is as good as it gets.
+  transportPads[TAP_NOTE] = { name = "Tap tempo", led = steady(13) };
+  for i, step in ipairs({ -10, -1, 1, 10 }) do
+    addTransportPad(1, 3 + i, string.format("Tempo %+d", step), steady(math.abs(step) == 10 and 13 or 14), function()
+      local bpm = mpc.project.BPM;
+      bpm.value = math.max(20.0, math.min(300.0, bpm.value + step));
+      feedback(string.format("Tempo: %.1f", bpm.value));
+    end);
+  end
+
+  -- Third row: switches.
+  local function addSwitch(col, name, led, toggle)
+    addTransportPad(2, col, name, led, function()
+      toggle();
+      local _, colour = led();
+      feedback(name .. (colour == 3 and " on" or " off"));
+    end);
+  end
+  addSwitch(0, "Metronome", property(seq, "MetronomeEnabled"));
+  addSwitch(1, "Count-in", toggleLed(function() return seq.GetCountInEnable(); end),
+            function() seq.SetCountInEnable(not seq.GetCountInEnable()); end);
+  addSwitch(2, "Loop", property(seq, "Loop"));
+  addSwitch(3, "Quantise", property(seq.quantiser, "Enabled"));
+  addTransportPad(2, 4, "Automation", function()
+    local kind = mpc.project.GlobalAutomationFilterType.value;
+    return L.solid, kind == "Write" and 5 or kind == "Read" and 21 or 1;
+  end, function()
+    mpc.project.AdvanceGlobalAutomationFilterType();
+    feedback("Automation: " .. mpc.project.GlobalAutomationFilterType.value);
+  end);
+
+  -- Fourth row: the quantise value (TC) in the MPC's order, and a triplet switch on the last pad.
+  -- The MPC writes triplets as "1/8T", but "4/4 T"; scripts can read that one but not set it.
+  local function division()
+    local base, triplet = seq.quantiser.GetTimeDivision():match("^(%d+/%d+) ?(T?)$");
+    return base, triplet == "T";
+  end
+  local function setDivision(base, triplet)
+    local value = base .. (triplet and "T" or "");
+    local ok = pcall(function() seq.quantiser.SetTimeDivision(value); end);
+    feedback(ok and "Quantise: " .. value or "Quantise " .. value .. ": set this on the MPC");
+  end
+  for i, value in ipairs({ "4/4", "1/4", "1/8", "1/16", "1/32", "1/64" }) do
+    addTransportPad(3, i - 1, "Quantise " .. value, function()
+      return L.solid, division() == value and 37 or 38;
+    end, function()
+      local _, triplet = division();
+      setDivision(value, triplet and value ~= "4/4");   -- triplet stays on, except for 4/4
+    end);
+  end
+  addTransportPad(3, 7, "Quantise triplet", function()
+    local _, triplet = division();
+    return L.solid, triplet and 37 or 38;
+  end, function()
+    local base, triplet = division();
+    if base then setDivision(base, not triplet); end
+  end);
+end
+
+-- Some of this state (count-in, undo, quantise value) can't be listened to, so the page is checked
+-- on a timer while it is showing. Only LEDs that change are sent.
+local TRANSPORT_POLL_MS = 150;
+local settling = false;      -- the timer is in use for the start-up flash, see HandleTimer
+
+local function stopTimer() try("timer.Stop", function() apcMiniMk2.timer.Stop(); end); end
+local function startTransportTimer()
+  try("timer.Start", function() apcMiniMk2.timer.Start(TRANSPORT_POLL_MS); end);
+end
+
+local function routeTransport(on)
+  local script, surface = apcMiniMk2.mappings.script, apcMiniMk2.mappings.controlSurface;
+  if on then
+    buildTransportPage();
+    script.RemoveNoteToScript(0, TAP_NOTE);
+    surface.AddNoteToControl(0, TAP_NOTE, "Tap Tempo");
+    if not settling then startTransportTimer(); end
+  else
+    if not settling then stopTimer(); end
+    surface.RemoveNoteToControl(0, TAP_NOTE);
+    script.AddNoteToScript(0, TAP_NOTE);
   end
 end
 
 local function setPadMode(mode)
   if mode == padMode then return; end
-  if padMode == M.drum then routeDrumPads(false); elseif padMode == M.note then routePadNotes(true); end
+  if padMode == M.drum then routeDrumPads(false); elseif padMode == M.transport then routeTransport(false); end
   padMode = mode;
-  if mode == M.drum then routeDrumPads(true); elseif mode == M.note then routePadNotes(false); end
+  if mode == M.drum then routeDrumPads(true); elseif mode == M.transport then routeTransport(true); end
 end
 
 -----------------------------------------------------------------------------------------------
@@ -782,40 +932,36 @@ function apcMiniMk2.HandleMIDICC(channel, cc, value)
   if cc >= faderCCBase and cc <= faderCCBase + masterFader then handleFader(cc - faderCCBase, value); end
 end
 
--- The APC reports Shift + Drum/Note as a change of its own pad mode.
---   Drum: its own drum mode has dark pads and fixed notes, so it is put back in Session mode, where
---         the script controls the pads, and the script's drum mode is switched on or off.
---   Note: its own note mode is used as it is.
---   Session: note mode was left. Also the APC's reply when the script puts it back in Session mode.
+-- The APC reports Shift + Drum/Note as a change of its own pad mode. Either way it is put back in
+-- Session mode, where the script controls the pads, and the script's own page is switched on or off.
+-- (The APC answers with mode 0, which needs nothing.)
 function apcMiniMk2.HandleMIDISysex(sysex)
   if not loaded or #sysex ~= #sessionModeSysex or sysex:sub(1, #padModeSysex) ~= padModeSysex then return; end
   local mode = sysex:byte(#sysex);
-  if mode == 2 then
-    apcMiniMk2.midiOut.SendMIDISysex(sessionModeSysex, controlPortIndex);
-    setPadMode(padMode == M.drum and M.clip or M.drum);
-    feedback(padMode == M.drum and "Drum: " .. drumLayouts[drumLayout].name or "Pads: Clips");
-    repaintAll();
-  elseif mode == 1 then
-    setPadMode(M.note);
-    feedback("Pads: Note (scale is set on the APC)");
-    updateButtons();
-  elseif mode == 0 and padMode == M.note then
-    setPadMode(M.clip);
-    feedback("Pads: Clips");
-    repaintAll();
-  end
+  local wanted = mode == 2 and M.drum or mode == 1 and M.transport or nil;
+  if not wanted then return; end
+  apcMiniMk2.midiOut.SendMIDISysex(sessionModeSysex, controlPortIndex);
+  setPadMode(padMode == wanted and M.clip or wanted);
+  if padMode == M.drum then feedback("Drum: " .. drumLayouts[drumLayout].name);
+  elseif padMode == M.transport then feedback("Pads: Transport");
+  else feedback("Pads: Clips"); end
+  repaintAll();
 end
 
 -- One-shot, shortly after load: the first messages after a USB MIDI port opens can be lost, so
 -- introduce and repaint again once the port has settled.
 local settleDelayMs = 1000;  -- also how long the start-up flash stays visible
 
-local function stopTimer() try("timer.Stop", function() apcMiniMk2.timer.Stop(); end); end
-
 -- The introduction goes first. If a listener sent an LED note just before this, the two could be
 -- packed together and the APC would ignore this copy; the one sent at OnLoad still stands.
+-- After that the timer only runs while the transport page is showing.
 function apcMiniMk2.HandleTimer()
-  stopTimer();
+  if not settling then
+    if padMode == M.transport then updateTransportPads(); else stopTimer(); end
+    return;
+  end
+  settling = false;
+  if padMode == M.transport then startTransportTimer(); else stopTimer(); end
   apcMiniMk2.midiOut.SendMIDISysex(introductionSysex, controlPortIndex);
   repaintAll();
 end
@@ -835,6 +981,7 @@ end
 function apcMiniMk2.OnLoad()
   -- Loading again without an unload in between starts from scratch.
   stopTimer();
+  settling = false;
   teardown();
 
   -- Introduction first.
@@ -869,19 +1016,21 @@ function apcMiniMk2.OnLoad()
 
   routeSurface(true);
   try("SetHandleSysex", function() apcMiniMk2.mappings.script.SetHandleSysex(true); end);
-  -- In case the APC was left in note mode.
+  -- In case the APC was left in its own note mode.
   apcMiniMk2.midiOut.SendMIDISysex(sessionModeSysex, controlPortIndex);
 
   registerListeners();
   -- The first real paint happens in HandleTimer, after the white flash. If the timer cannot be
   -- started, paint now instead so the pads still show the clip state.
-  if not try("timer.Start", function() apcMiniMk2.timer.Start(settleDelayMs); end) then repaintAll(); end
+  settling = try("timer.Start", function() apcMiniMk2.timer.Start(settleDelayMs); end);
+  if not settling then repaintAll(); end
   log("ready");
   try("ShowTUIFeedback", function() mpc.ui.ShowTUIFeedback("APC mini mk2 connected"); end);
 end
 
 function apcMiniMk2.OnUnload()
   stopTimer();
+  settling = false;
   teardown();      -- listeners first, so nothing repaints after the LEDs go dark
   fillAll(P.black, BTN_OFF);
 end
