@@ -1,4 +1,26 @@
-# MPC-Control
+# APC mini mk2 for MPC 3.11
+
+Use an **Akai APC mini mk2** as a hands-on controller for a standalone **Akai MPC** running **MPC 3.11
+or later**. You install it by copying a folder: no computer link, SSH or signing.
+
+### [Download version 1.0](APC_mini_mk2_MPC_3.11_v1.0.zip) · [User guide](controllers/apc-mini-mk2-mpc-3-11/README.md) · [What changed](controllers/apc-mini-mk2-mpc-3-11/CHANGELOG.md)
+
+- **Clips:** launch clips and scenes from the 8x8 grid, lit in their own colours.
+- **Drums and melodies:** play up to 64 MPC pads at once, following the scale and key set in Pad
+  Perform.
+- **Transport:** record, overdub, play, undo, tempo, metronome, loop and quantise.
+- **Mixing:** faders for volume, pan, sends and Q-Links, without values jumping. Buttons for solo,
+  mute, rec arm, clip stop and track select.
+
+Based on **Dara Gallagher's** [`mpc_tools`](https://github.com/daragallagher/mpc_tools), with a drum
+mode that follows the one in [drj-io/MPC-Control](https://github.com/drj-io/MPC-Control). MIT licence.
+
+---
+
+# The original MPC-Control project
+
+*Everything below is the README of [drj-io/MPC-Control](https://github.com/drj-io/MPC-Control), which
+this repository is forked from. Its APC mini mk2 script is a different one from the version above.*
 
 Use other makers' controllers as hands-on control surfaces for a standalone **Akai MPC**
 — no computer needed once they're installed. Each controller is a separate script, and
@@ -8,12 +30,6 @@ you install the ones you own.
 |---|---|---|---|
 | **Akai APC mini mk2** | Clip launcher, drum and note pads, faders for volume / pan / sends / Q-Links | [guide](controllers/apc-mini-mk2/README.md) | ✅ tested on the MPC XL |
 | **Ableton Push 2** | Clip launcher, transport, encoders for volume / pan / sends / Q-Links, drum pads and keys in scales, the MPC's screens, plugins, presets and browser from the Push, its display in 21 themes | [guide](controllers/push-2/README.md) | 🟡 first hardware pass on the MPC XL; [details](docs/testing-push-2.md) |
-
-> **APC mini mk2 on MPC 3.11 or later, no computer or SSH needed:** this fork also has a
-> separate version you install by copying a folder, with a 64-pad drum grid and a transport page.
-> Download
-> [`APC_mini_mk2_MPC_3.11.zip`](APC_mini_mk2_MPC_3.11.zip) and see its
-> [user guide](controllers/apc-mini-mk2-mpc-3-11/README.md).
 
 ## The controllers in short
 

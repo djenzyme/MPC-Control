@@ -7,6 +7,8 @@
 -- The 8x8 pads are a WINDOW onto the MPC clip matrix, which can be larger in both dimensions.
 -- Shift + the four arrow buttons (track buttons 5-8) move that window around the whole matrix.
 --
+-- Version 1.0 (github.com/djenzyme/MPC-Control)
+--
 -- Updated for MPC 3.11: no checksum (load it with the Unverified Controller Scripts
 -- enhancement), HandleMIDISysex added, on-screen messages on connect.
 --
@@ -36,6 +38,7 @@
 --   fader at the end of its travel.
 -----------------------------------------------------------------------------------------------
 
+local version = "1.0";
 local deviceName = "apcMiniMk2"; -- must match the file name; the MPC exposes the table apcMiniMk2
 local controlPortIndex = 0;      -- order of output= lines in apcMiniMk2.ini
 
@@ -1025,7 +1028,7 @@ function apcMiniMk2.OnLoad()
   settling = try("timer.Start", function() apcMiniMk2.timer.Start(settleDelayMs); end);
   if not settling then repaintAll(); end
   log("ready");
-  try("ShowTUIFeedback", function() mpc.ui.ShowTUIFeedback("APC mini mk2 connected"); end);
+  try("ShowTUIFeedback", function() mpc.ui.ShowTUIFeedback("APC mini mk2 v" .. version .. " connected"); end);
 end
 
 function apcMiniMk2.OnUnload()
@@ -1037,4 +1040,4 @@ end
 
 -- Runs when the MPC reads this file, before any APC is attached: proves the file was found and
 -- accepted (folder location and checksum are right), independently of the port-name match.
-log("script file loaded");
+log("script file loaded, version " .. version);

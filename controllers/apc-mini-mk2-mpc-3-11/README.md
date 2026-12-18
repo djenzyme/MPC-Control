@@ -1,5 +1,7 @@
 # APC mini mk2 for MPC 3.11: user guide
 
+**Version 1.0** · [Download](../../APC_mini_mk2_MPC_3.11_v1.0.zip) · [What changed](CHANGELOG.md)
+
 Use an Akai APC mini mk2 as a clip launcher, mixer, 64-pad drum grid and transport controller for a
 standalone Akai MPC running **MPC 3.11 or later**. You install it by copying a folder: no computer
 link, SSH or signing.
@@ -14,7 +16,7 @@ link, SSH or signing.
 You need MPC 3.11 or later, an APC mini **mk2** (not the original APC mini), and the MPC's Clip
 Workflow, which comes with the MPC Pro Pack.
 
-1. Download [`APC_mini_mk2_MPC_3.11.zip`](../../APC_mini_mk2_MPC_3.11.zip) and unzip it.
+1. Download [`APC_mini_mk2_MPC_3.11_v1.0.zip`](../../APC_mini_mk2_MPC_3.11_v1.0.zip) and unzip it.
 2. On the MPC, go to **Preferences > Enhancements**. Turn on **Enable Enhancements**, then
    **Unverified Controller Scripts**.
 3. Copy the `APC mini mk2` folder into `MPC Documents/Devices/` on the MPC's internal drive, which
@@ -22,7 +24,7 @@ Workflow, which comes with the MPC Pro Pack.
    browser will do.
 4. Turn **Unverified Controller Scripts** off and on again, or restart the MPC.
 5. Plug the APC into the MPC's USB host port. The pads flash white for a second, then show your
-   clips, and the MPC's screen says "APC mini mk2 connected".
+   clips, and the MPC's screen says "APC mini mk2 v1.0 connected".
 
 **To update,** replace the files in the same folder, then repeat step 4. **To uninstall,** delete the
 folder.
